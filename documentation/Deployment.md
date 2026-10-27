@@ -3,6 +3,11 @@
 This document describes the production hosting shape and the CI/CD path from a
 code change to a running Gunfight container.
 
+The VPS itself, Caddy, and the general recipe for deploying an app there are
+documented in the infrastructure repository:
+[deploy-new-app.md](https://github.com/mkjems/infrastructure/blob/main/docs/deploy-new-app.md).
+This page only covers what is specific to Gunfight.
+
 ## Production Shape
 
 Gunfight runs as one Node.js container on a Hetzner VPS. (In Germany, EU)
@@ -141,20 +146,10 @@ image and keep the app bound to localhost.
 
 ## VPS Prerequisites
 
-The VPS needs:
-
-- Ubuntu or compatible Linux host.
-- Docker Engine.
-- Docker Compose plugin.
-- Caddy.
-- `/opt/gunfight/compose.yaml`.
-- GHCR read access for `ghcr.io/mkjems/gunfight:latest` if the package is not
-  public. The GitHub Actions deploy job refreshes this login before every
-  production pull.
-- SSH access for GitHub Actions.
-
-For manual VPS pulls, log in with a fresh read-only token when GHCR
-authentication is required:
+Docker, Caddy and `/opt/gunfight` are set up by the infrastructure repository.
+Gunfight itself needs `/opt/gunfight/compose.yaml` and, for manual pulls, GHCR
+read access to `ghcr.io/mkjems/gunfight:latest` if the package is not public
+(the deploy job refreshes this login before every production pull):
 
 ```sh
 echo YOUR_READ_ONLY_GHCR_TOKEN | docker login ghcr.io -u mkjems --password-stdin
@@ -177,21 +172,9 @@ job grants `packages: write`; the deploy job grants only `packages: read`.
 
 ## Caddy
 
-Caddy owns ports `80` and `443` and proxies production traffic to the private
-Gunfight port:
-
-```caddyfile
-gunfight.mkjems.dk {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-After editing `/etc/caddy/Caddyfile`, validate and reload:
-
-```sh
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-```
+Caddy owns ports `80` and `443` and proxies `gunfight.mkjems.dk` to
+`127.0.0.1:8080`. The route is in the infrastructure repository's
+`files/Caddyfile`; change it there, not in `/etc/caddy/Caddyfile` on the VPS.
 
 ## Manual Deployment
 
